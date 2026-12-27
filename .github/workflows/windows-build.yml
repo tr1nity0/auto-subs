@@ -59,8 +59,9 @@ jobs:
         shell: bash
         working-directory: AutoSubs-App
         run: |
-          # ort-sys symlinks its DLLs into release/examples too and panics if that dir is missing
-          mkdir -p /c/t/release/examples /c/t/release/deps
+          # ort-sys rc.12 guesses the target dir from OUT_DIR and lands one level too high under the
+          # newer cargo build-dir layout, then panics copying DLLs into dirs that don't exist
+          mkdir -p /c/t/release/examples /c/t/release/deps /c/t/release/build/examples /c/t/release/build/deps
           npx tauri build --no-bundle -- --no-default-features --features windows
 
       - name: Stage output
@@ -68,7 +69,7 @@ jobs:
         run: |
           mkdir -p out
           cp /c/t/release/autosubs.exe out/
-          cp -L /c/t/release/*.dll out/ 2>/dev/null || true
+          cp -L /c/t/release/*.dll /c/t/release/build/*.dll out/ 2>/dev/null || true
           cp -r AutoSubs-App/src-tauri/resources out/resources
 
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,75 @@
+name: Windows build (unsigned)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1.4.370 breaks the vendored ggml Vulkan shaders (spirv-opt RoundingModeRTE error)
+        vulkan: ["1.4.341.1", "1.4.328.1"]
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      CARGO_TARGET_DIR: C:\t
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: ${{ matrix.vulkan }}
+          install_runtime: false
+          cache: true
+          stripdown: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Fetch ffmpeg sidecar
+        shell: bash
+        run: |
+          gh release download --repo tmoroney/ffmpeg-binaries --pattern ffmpeg-x86_64-pc-windows-msvc.zip
+          unzip -o ffmpeg-x86_64-pc-windows-msvc.zip -d ffz
+          mkdir -p AutoSubs-App/src-tauri/binaries
+          find ffz -iname 'ffmpeg*.exe' -exec cp {} AutoSubs-App/src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe \;
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Drop maintainer-only signing and updater artifacts
+        shell: bash
+        working-directory: AutoSubs-App/src-tauri
+        run: |
+          node -e "const f='tauri.conf.json',c=JSON.parse(require('fs').readFileSync(f));delete c.bundle.windows.signCommand;delete c.bundle.windows.certificateThumbprint;c.bundle.createUpdaterArtifacts=false;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+
+      - name: Install JS deps
+        shell: bash
+        run: |
+          npm ci --prefix Adobe-Extension
+          npm ci --prefix AutoSubs-App
+
+      - name: Build
+        shell: bash
+        working-directory: AutoSubs-App
+        run: npx tauri build --no-bundle -- --no-default-features --features windows
+
+      - name: Stage output
+        shell: bash
+        run: |
+          mkdir -p out
+          cp /c/t/release/autosubs.exe out/
+          cp /c/t/release/*.dll out/ 2>/dev/null || true
+          cp -r AutoSubs-App/src-tauri/resources out/resources
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autosubs-win-vk${{ matrix.vulkan }}
+          path: out/
+          if-no-files-found: error

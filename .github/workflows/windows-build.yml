@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           gh release download --repo tmoroney/ffmpeg-binaries --pattern ffmpeg-x86_64-pc-windows-msvc.zip
-          unzip -o ffmpeg-x86_64-pc-windows-msvc.zip -d ffz
+          7z x -y -offz ffmpeg-x86_64-pc-windows-msvc.zip
           mkdir -p AutoSubs-App/src-tauri/binaries
           find ffz -iname 'ffmpeg*.exe' -exec cp {} AutoSubs-App/src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe \;
         env:

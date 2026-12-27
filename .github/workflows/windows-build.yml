@@ -58,14 +58,17 @@ jobs:
       - name: Build
         shell: bash
         working-directory: AutoSubs-App
-        run: npx tauri build --no-bundle -- --no-default-features --features windows
+        run: |
+          # ort-sys symlinks its DLLs into release/examples too and panics if that dir is missing
+          mkdir -p /c/t/release/examples /c/t/release/deps
+          npx tauri build --no-bundle -- --no-default-features --features windows
 
       - name: Stage output
         shell: bash
         run: |
           mkdir -p out
           cp /c/t/release/autosubs.exe out/
-          cp /c/t/release/*.dll out/ 2>/dev/null || true
+          cp -L /c/t/release/*.dll out/ 2>/dev/null || true
           cp -r AutoSubs-App/src-tauri/resources out/resources
 
       - uses: actions/upload-artifact@v4
